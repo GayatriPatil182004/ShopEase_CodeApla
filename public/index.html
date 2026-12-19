@@ -1,19 +1,83 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ShopEase | Online Store</title><link rel="stylesheet" href="/css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ShopEase — discover thoughtful finds for everyday living.">
+  <title>ShopEase | Find your everyday favourite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body>
-  <header class="navbar">
-    <a class="brand" href="/">ShopEase<span>.</span></a>
-    <nav><a href="/">Home</a><a href="/cart.html">Cart <span id="cart-count">0</span></a><a href="/orders.html">My Orders</a></nav>
-    <div class="nav-auth"><a href="/login.html" id="login-link">Login</a><a class="btn small" href="/register.html" id="register-link">Sign Up</a><button id="logout-btn" class="link-button hidden">Logout</button></div>
+  <div class="announcement">A little something for your everyday <span>✦</span> Free shipping on orders above ₹1,499</div>
+  <header class="site-header">
+    <a class="brand" href="#"><span class="brand-mark">S</span> ShopEase<span class="brand-dot">.</span></a>
+    <nav class="main-nav">
+      <a href="#shop">Shop</a><a href="#benefits">Why ShopEase</a><a href="#footer">Contact</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-button" id="accountBtn" aria-label="Account"><i class="bi bi-person"></i></button>
+      <button class="icon-button wishlist-head" id="wishlistBtn" aria-label="Wishlist"><i class="bi bi-heart"></i><span id="wishCount">0</span></button>
+      <button class="cart-button" id="cartBtn"><i class="bi bi-bag"></i><span>Bag</span><b id="cartCount">0</b></button>
+      <button class="mobile-menu" id="mobileMenu" aria-label="Menu"><i class="bi bi-list"></i></button>
+    </div>
   </header>
+
   <main>
-    <section class="hero"><div><p class="eyebrow">WELCOME TO SHOEASE</p><h1>Find what you<br>love. <span>Shop easy.</span></h1><p>Discover everyday essentials and your next favourite thing.</p><a class="btn" href="#products">Explore products</a></div><div class="hero-art">🛍️</div></section>
-    <section class="section" id="products"><div class="section-heading"><div><p class="eyebrow">OUR COLLECTION</p><h2>Featured products</h2></div><p>Thoughtful picks. Great prices.</p></div><div id="product-list" class="product-grid"><p>Loading products...</p></div></section>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span></span> THE EVERYDAY EDIT</div>
+        <h1>Good things.<br><em>Great finds.</em></h1>
+        <p>Little upgrades, thoughtful essentials and new favourites — all in one happy place.</p>
+        <a class="primary-button" href="#shop">Explore the collection <i class="bi bi-arrow-up-right"></i></a>
+        <div class="hero-proof"><div class="avatar-stack"><span>G</span><span>A</span><span>M</span></div><span>Loved by shoppers who love good finds.</span></div>
+      </div>
+      <div class="hero-art">
+        <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div>
+        <div class="hero-image"><img src="https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?w=1100" alt="Curated lifestyle products"></div>
+        <div class="floating-note"><span class="note-star">✦</span><div><b>Made for your day</b><small>Find your new favourite</small></div></div>
+        <div class="hero-sticker">GOOD<br>MOOD<br>GOODS</div>
+      </div>
+    </section>
+
+    <section class="shop-section" id="shop">
+      <div class="section-heading"><div><div class="eyebrow">CURATED FOR YOU</div><h2>Find your <em>favourite.</em></h2></div><p>Browse the little things that make<br>everyday feel a little more special.</p></div>
+      <div class="shop-toolbar">
+        <div class="category-pills" id="categoryPills">
+          <button class="category-pill active" data-category="All">All finds</button>
+          <button class="category-pill" data-category="Electronics">Tech</button>
+          <button class="category-pill" data-category="Fashion">Style</button>
+          <button class="category-pill" data-category="Home">Home</button>
+          <button class="category-pill" data-category="Lifestyle">Lifestyle</button>
+        </div>
+        <div class="shop-controls"><label class="search-box"><i class="bi bi-search"></i><input id="searchInput" placeholder="Search products..."></label><select id="sortSelect" aria-label="Sort products"><option value="featured">Featured</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="rating">Top rated</option></select></div>
+      </div>
+      <div class="results-line"><span id="resultsCount">Loading finds...</span><span>Thoughtfully picked. Ready for you.</span></div>
+      <div class="product-grid" id="productGrid"><div class="loading-state">Finding your favourites...</div></div>
+    </section>
+
+    <section class="benefits" id="benefits">
+      <div class="benefit-intro"><div class="eyebrow">THE SHopease PROMISE</div><h2>Shopping should<br>feel <em>easy.</em></h2></div>
+      <div class="benefit"><span class="benefit-icon"><i class="bi bi-box-seam"></i></span><h3>Carefully curated</h3><p>Useful, lovely finds chosen with everyday life in mind.</p></div>
+      <div class="benefit"><span class="benefit-icon"><i class="bi bi-shield-check"></i></span><h3>Secure checkout</h3><p>Protected payment flow powered by Razorpay.</p></div>
+      <div class="benefit"><span class="benefit-icon"><i class="bi bi-chat-heart"></i></span><h3>Here to help</h3><p>A simple shopping experience from browse to bag.</p></div>
+    </section>
+    <section class="newsletter"><div><div class="eyebrow">A GOOD THING IN YOUR INBOX</div><h2>Stay in the <em>loop.</em></h2><p>New finds, fresh inspiration and little surprises.</p></div><form id="newsletterForm"><input type="email" placeholder="Your email address" required><button class="primary-button">Count me in <i class="bi bi-arrow-up-right"></i></button></form></section>
   </main>
-  <footer>© 2026 ShopEase. Built as a learning project.</footer>
+
+  <footer id="footer"><a class="brand" href="#"><span class="brand-mark">S</span> ShopEase<span class="brand-dot">.</span></a><p>Thoughtful finds for everyday living.</p><div class="footer-bottom"><span>© <span id="year"></span> ShopEase. Demo store.</span><span>Made for good everyday moments ✦</span></div></footer>
+
+  <div class="overlay" id="overlay"></div>
+  <aside class="drawer" id="cartDrawer" aria-label="Shopping bag"><div class="drawer-head"><div><span class="eyebrow">YOUR PICKS</span><h2>Your bag <span id="drawerCount">(0)</span></h2></div><button class="close-button" data-close aria-label="Close"><i class="bi bi-x-lg"></i></button></div><div class="cart-items" id="cartItems"></div><div class="cart-footer"><div class="subtotal"><span>Subtotal</span><strong id="cartSubtotal">₹0</strong></div><p>Shipping and taxes calculated at checkout.</p><button class="primary-button full-button" id="checkoutBtn">Continue to checkout <i class="bi bi-arrow-right"></i></button></div></aside>
+
+  <div class="modal-wrap" id="authModal"><div class="modal-card"><button class="close-button modal-close" data-close><i class="bi bi-x-lg"></i></button><div class="eyebrow">WELCOME TO SHOPEASE</div><h2 id="authTitle">Sign in <em>and shop.</em></h2><form id="authForm"><div class="field" id="nameField" hidden><label>Your name</label><input id="authName" autocomplete="name"></div><div class="field"><label>Email address</label><input id="authEmail" type="email" required autocomplete="email"></div><div class="field"><label>Password</label><input id="authPassword" type="password" required minlength="8" autocomplete="current-password"></div><button class="primary-button full-button" id="authSubmit">Sign in <i class="bi bi-arrow-right"></i></button></form><p class="modal-switch"><span id="authSwitchText">New to ShopEase?</span> <button id="authSwitch">Create an account</button></p><p class="form-message" id="authMessage"></p></div></div>
+
+  <div class="modal-wrap" id="checkoutModal"><div class="modal-card checkout-card"><button class="close-button modal-close" data-close><i class="bi bi-x-lg"></i></button><div class="eyebrow">ALMOST YOURS</div><h2>Ready to <em>checkout?</em></h2><p class="checkout-copy">Sign in to continue to secure payment. Your order total is:</p><div class="checkout-total" id="checkoutTotal">₹0</div><button class="primary-button full-button" id="payBtn">Pay securely with Razorpay <i class="bi bi-lock"></i></button><p class="tiny-note">Razorpay test keys are required. Use test mode before accepting real payments.</p><p class="form-message" id="checkoutMessage"></p></div></div>
+  <div class="toast" id="toast"></div>
   <script src="/js/app.js"></script>
-</body></html>
+</body>
+</html>

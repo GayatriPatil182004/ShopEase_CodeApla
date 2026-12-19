@@ -1,3 +1,0 @@
-const loginForm=document.getElementById("login-form"),registerForm=document.getElementById("register-form");
-async function submitAuth(form,url){form.addEventListener("submit",async e=>{e.preventDefault();const message=document.getElementById("form-message");const body=Object.fromEntries(new FormData(form).entries());try{const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await r.json();if(!r.ok){message.textContent=data.message;return}message.textContent="Success! Redirecting...";location.href="/"}catch(err){message.textContent="Server error. Please try again."}})}
-if(loginForm)submitAuth(loginForm,"/api/login");if(registerForm)submitAuth(registerForm,"/api/register");

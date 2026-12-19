@@ -1,0 +1,4 @@
+node_modules/
+.env
+database/shopease.db
+npm-debug.log*
