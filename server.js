@@ -13,6 +13,7 @@ const db = require("./database/database");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -31,21 +32,23 @@ app.use(
 
 app.use(express.static(path.join(__dirname, "public")));
 
+// Razorpay configuration
 const razorpay =
-  process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET
+  process.env.RAZORPAY_KEY_ID &&
+  process.env.RAZORPAY_KEY_SECRET
     ? new Razorpay({
         key_id: process.env.RAZORPAY_KEY_ID,
         key_secret: process.env.RAZORPAY_KEY_SECRET
       })
     : null;
 
+// Authentication middleware
 function requireUser(req, res, next) {
   if (!req.session.user) {
     return res.status(401).json({
       message: "Please login first."
     });
   }
-
   next();
 }
 
@@ -54,15 +57,19 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-// Get all products
+// Get products with search, category and sorting
 app.get("/api/products", (req, res) => {
   try {
-    const { search = "", category = "", sort = "" } = req.query;
+    const {
+      search = "",
+      category = "",
+      sort = ""
+    } = req.query;
 
     let sql = "SELECT * FROM products WHERE stock > 0";
     const params = [];
 
-    if (search) {
+    if (search.trim()) {
       sql += " AND (name LIKE ? OR description LIKE ?)";
       params.push(`%${search}%`, `%${search}%`);
     }
@@ -76,28 +83,35 @@ app.get("/api/products", (req, res) => {
       sql += " ORDER BY price ASC";
     } else if (sort === "price-high") {
       sql += " ORDER BY price DESC";
+    } else if (sort === "rating") {
+      sql += " ORDER BY rating DESC";
     } else {
-      sql += " ORDER BY id DESC";
+      sql += " ORDER BY id ASC";
     }
 
     const products = db.prepare(sql).all(...params);
     res.json(products);
+
   } catch (error) {
-    console.error("Product error:", error);
-    res.status(500).json({ message: "Unable to load products." });
+    console.error("Product loading error:", error);
+    res.status(500).json({
+      message: "Unable to load products."
+    });
   }
 });
 
-// Get product categories
+// Get categories
 app.get("/api/categories", (req, res) => {
   try {
     const categories = db
-      .prepare("SELECT DISTINCT category FROM products")
+      .prepare("SELECT DISTINCT category FROM products ORDER BY category")
       .all();
 
-    res.json(categories.map(item => item.category));
+    res.json(["All", ...categories.map(item => item.category)]);
   } catch (error) {
-    res.status(500).json({ message: "Unable to load categories." });
+    res.status(500).json({
+      message: "Unable to load categories."
+    });
   }
 });
 
@@ -118,9 +132,11 @@ app.post("/api/register", async (req, res) => {
       });
     }
 
+    const normalizedEmail = email.toLowerCase().trim();
+
     const existingUser = db
       .prepare("SELECT id FROM users WHERE email = ?")
-      .get(email.toLowerCase());
+      .get(normalizedEmail);
 
     if (existingUser) {
       return res.status(409).json({
@@ -134,21 +150,24 @@ app.post("/api/register", async (req, res) => {
       .prepare(
         "INSERT INTO users (name, email, password) VALUES (?, ?, ?)"
       )
-      .run(name, email.toLowerCase(), hashedPassword);
+      .run(name, normalizedEmail, hashedPassword);
 
     req.session.user = {
       id: result.lastInsertRowid,
       name,
-      email: email.toLowerCase()
+      email: normalizedEmail
     };
 
     res.json({
       message: "Registration successful.",
       user: req.session.user
     });
+
   } catch (error) {
     console.error("Registration error:", error);
-    res.status(500).json({ message: "Registration failed." });
+    res.status(500).json({
+      message: "Registration failed."
+    });
   }
 });
 
@@ -159,7 +178,7 @@ app.post("/api/login", async (req, res) => {
 
     const user = db
       .prepare("SELECT * FROM users WHERE email = ?")
-      .get((email || "").toLowerCase());
+      .get((email || "").toLowerCase().trim());
 
     if (!user || !(await bcrypt.compare(password || "", user.password))) {
       return res.status(401).json({
@@ -177,21 +196,28 @@ app.post("/api/login", async (req, res) => {
       message: "Login successful.",
       user: req.session.user
     });
+
   } catch (error) {
     console.error("Login error:", error);
-    res.status(500).json({ message: "Login failed." });
+    res.status(500).json({
+      message: "Login failed."
+    });
   }
 });
 
-// Current user
+// Current logged-in user
 app.get("/api/me", (req, res) => {
-  res.json({ user: req.session.user || null });
+  res.json({
+    user: req.session.user || null
+  });
 });
 
 // Logout
 app.post("/api/logout", (req, res) => {
   req.session.destroy(() => {
-    res.json({ message: "Logged out successfully." });
+    res.json({
+      message: "Logged out successfully."
+    });
   });
 });
 
@@ -213,7 +239,6 @@ app.post("/api/payment/create-order", requireUser, async (req, res) => {
     }
 
     let total = 0;
-    const orderItems = [];
 
     for (const item of items) {
       const product = db
@@ -235,26 +260,21 @@ app.post("/api/payment/create-order", requireUser, async (req, res) => {
       }
 
       total += product.price * quantity;
-
-      orderItems.push({
-        product_id: product.id,
-        quantity,
-        price: product.price
-      });
     }
 
-    const razorpayOrder = await razorpay.orders.create({
+    const order = await razorpay.orders.create({
       amount: Math.round(total * 100),
       currency: "INR",
       receipt: `shop_${Date.now()}`
     });
 
     res.json({
-      orderId: razorpayOrder.id,
-      amount: razorpayOrder.amount,
-      currency: razorpayOrder.currency,
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency,
       key: process.env.RAZORPAY_KEY_ID
     });
+
   } catch (error) {
     console.error("Payment order error:", error);
     res.status(500).json({
@@ -263,7 +283,7 @@ app.post("/api/payment/create-order", requireUser, async (req, res) => {
   }
 });
 
-// Verify Razorpay payment
+// Verify Razorpay payment signature
 app.post("/api/payment/verify", requireUser, (req, res) => {
   try {
     const {
@@ -272,34 +292,37 @@ app.post("/api/payment/verify", requireUser, (req, res) => {
       razorpay_signature
     } = req.body;
 
-    if (!process.env.RAZORPAY_KEY_SECRET) {
-      return res.status(503).json({
-        message: "Payment configuration is missing."
+    const secret = process.env.RAZORPAY_KEY_SECRET;
+
+    if (!secret || !razorpay_order_id ||
+        !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({
+        message: "Payment details are incomplete."
       });
     }
 
     const expectedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+      .createHmac("sha256", secret)
       .update(`${razorpay_order_id}|${razorpay_payment_id}`)
       .digest("hex");
 
-    const signaturesMatch =
-      typeof razorpay_signature === "string" &&
-      crypto.timingSafeEqual(
-        Buffer.from(expectedSignature),
-        Buffer.from(razorpay_signature)
-      );
+    const actual = Buffer.from(razorpay_signature, "hex");
+    const expected = Buffer.from(expectedSignature, "hex");
 
-    if (!signaturesMatch) {
+    if (
+      actual.length !== expected.length ||
+      !crypto.timingSafeEqual(actual, expected)
+    ) {
       return res.status(400).json({
         message: "Payment verification failed."
       });
     }
 
     res.json({
-      message: "Payment signature verified.",
-      success: true
+      success: true,
+      message: "Payment signature verified."
     });
+
   } catch (error) {
     console.error("Payment verification error:", error);
     res.status(500).json({
@@ -308,17 +331,10 @@ app.post("/api/payment/verify", requireUser, (req, res) => {
   }
 });
 
-// Admin product listing
-app.get("/api/admin/products", requireUser, (req, res) => {
-  try {
-    const products = db.prepare("SELECT * FROM products").all();
-    res.json(products);
-  } catch (error) {
-    res.status(500).json({ message: "Unable to load products." });
-  }
-});
-
 // Start server
 app.listen(PORT, () => {
-  console.log(`ShopEase is running at http://localhost:${PORT}`);
+  console.log("--------------------------------");
+  console.log("ShopEase Server Started!");
+  console.log(`Website: http://localhost:${PORT}`);
+  console.log("--------------------------------");
 });
