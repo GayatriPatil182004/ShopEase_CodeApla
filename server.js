@@ -13,6 +13,11 @@ const db = require("./database/database");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Trust Railway's reverse proxy in production
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -30,6 +35,7 @@ app.use(
   })
 );
 
+// Serve frontend files
 app.use(express.static(path.join(__dirname, "public")));
 
 // Razorpay configuration
@@ -49,6 +55,7 @@ function requireUser(req, res, next) {
       message: "Please login first."
     });
   }
+
   next();
 }
 
@@ -90,10 +97,12 @@ app.get("/api/products", (req, res) => {
     }
 
     const products = db.prepare(sql).all(...params);
+
     res.json(products);
 
   } catch (error) {
     console.error("Product loading error:", error);
+
     res.status(500).json({
       message: "Unable to load products."
     });
@@ -104,11 +113,19 @@ app.get("/api/products", (req, res) => {
 app.get("/api/categories", (req, res) => {
   try {
     const categories = db
-      .prepare("SELECT DISTINCT category FROM products ORDER BY category")
+      .prepare(
+        "SELECT DISTINCT category FROM products ORDER BY category"
+      )
       .all();
 
-    res.json(["All", ...categories.map(item => item.category)]);
+    res.json([
+      "All",
+      ...categories.map(item => item.category)
+    ]);
+
   } catch (error) {
+    console.error("Category loading error:", error);
+
     res.status(500).json({
       message: "Unable to load categories."
     });
@@ -165,6 +182,7 @@ app.post("/api/register", async (req, res) => {
 
   } catch (error) {
     console.error("Registration error:", error);
+
     res.status(500).json({
       message: "Registration failed."
     });
@@ -180,7 +198,10 @@ app.post("/api/login", async (req, res) => {
       .prepare("SELECT * FROM users WHERE email = ?")
       .get((email || "").toLowerCase().trim());
 
-    if (!user || !(await bcrypt.compare(password || "", user.password))) {
+    if (
+      !user ||
+      !(await bcrypt.compare(password || "", user.password))
+    ) {
       return res.status(401).json({
         message: "Invalid email or password."
       });
@@ -199,6 +220,7 @@ app.post("/api/login", async (req, res) => {
 
   } catch (error) {
     console.error("Login error:", error);
+
     res.status(500).json({
       message: "Login failed."
     });
@@ -214,7 +236,15 @@ app.get("/api/me", (req, res) => {
 
 // Logout
 app.post("/api/logout", (req, res) => {
-  req.session.destroy(() => {
+  req.session.destroy(error => {
+    if (error) {
+      return res.status(500).json({
+        message: "Logout failed."
+      });
+    }
+
+    res.clearCookie("connect.sid");
+
     res.json({
       message: "Logged out successfully."
     });
@@ -222,66 +252,77 @@ app.post("/api/logout", (req, res) => {
 });
 
 // Create Razorpay order
-app.post("/api/payment/create-order", requireUser, async (req, res) => {
-  try {
-    if (!razorpay) {
-      return res.status(503).json({
-        message: "Razorpay keys are not configured."
-      });
-    }
-
-    const { items } = req.body;
-
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({
-        message: "Your cart is empty."
-      });
-    }
-
-    let total = 0;
-
-    for (const item of items) {
-      const product = db
-        .prepare("SELECT * FROM products WHERE id = ? AND stock > 0")
-        .get(Number(item.productId));
-
-      const quantity = Number(item.quantity);
-
-      if (!product || !Number.isInteger(quantity) || quantity < 1) {
-        return res.status(400).json({
-          message: "Invalid product or quantity."
+app.post(
+  "/api/payment/create-order",
+  requireUser,
+  async (req, res) => {
+    try {
+      if (!razorpay) {
+        return res.status(503).json({
+          message: "Razorpay keys are not configured."
         });
       }
 
-      if (quantity > product.stock) {
+      const { items } = req.body;
+
+      if (!Array.isArray(items) || items.length === 0) {
         return res.status(400).json({
-          message: `Insufficient stock for ${product.name}.`
+          message: "Your cart is empty."
         });
       }
 
-      total += product.price * quantity;
+      let total = 0;
+
+      for (const item of items) {
+        const product = db
+          .prepare(
+            "SELECT * FROM products WHERE id = ? AND stock > 0"
+          )
+          .get(Number(item.productId));
+
+        const quantity = Number(item.quantity);
+
+        if (
+          !product ||
+          !Number.isInteger(quantity) ||
+          quantity < 1
+        ) {
+          return res.status(400).json({
+            message: "Invalid product or quantity."
+          });
+        }
+
+        if (quantity > product.stock) {
+          return res.status(400).json({
+            message: `Insufficient stock for ${product.name}.`
+          });
+        }
+
+        total += product.price * quantity;
+      }
+
+      const order = await razorpay.orders.create({
+        amount: Math.round(total * 100),
+        currency: "INR",
+        receipt: `shop_${Date.now()}`
+      });
+
+      res.json({
+        orderId: order.id,
+        amount: order.amount,
+        currency: order.currency,
+        key: process.env.RAZORPAY_KEY_ID
+      });
+
+    } catch (error) {
+      console.error("Payment order error:", error);
+
+      res.status(500).json({
+        message: "Unable to create payment order."
+      });
     }
-
-    const order = await razorpay.orders.create({
-      amount: Math.round(total * 100),
-      currency: "INR",
-      receipt: `shop_${Date.now()}`
-    });
-
-    res.json({
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency,
-      key: process.env.RAZORPAY_KEY_ID
-    });
-
-  } catch (error) {
-    console.error("Payment order error:", error);
-    res.status(500).json({
-      message: "Unable to create payment order."
-    });
   }
-});
+);
 
 // Verify Razorpay payment signature
 app.post("/api/payment/verify", requireUser, (req, res) => {
@@ -294,8 +335,12 @@ app.post("/api/payment/verify", requireUser, (req, res) => {
 
     const secret = process.env.RAZORPAY_KEY_SECRET;
 
-    if (!secret || !razorpay_order_id ||
-        !razorpay_payment_id || !razorpay_signature) {
+    if (
+      !secret ||
+      !razorpay_order_id ||
+      !razorpay_payment_id ||
+      !razorpay_signature
+    ) {
       return res.status(400).json({
         message: "Payment details are incomplete."
       });
@@ -325,6 +370,7 @@ app.post("/api/payment/verify", requireUser, (req, res) => {
 
   } catch (error) {
     console.error("Payment verification error:", error);
+
     res.status(500).json({
       message: "Payment verification failed."
     });
@@ -332,9 +378,7 @@ app.post("/api/payment/verify", requireUser, (req, res) => {
 });
 
 // Start server
-app.listen(PORT, () => {
-  console.log("--------------------------------");
-  console.log("ShopEase Server Started!");
-  console.log(`Website: http://localhost:${PORT}`);
-  console.log("--------------------------------");
+// PORT is declared only once in this file.
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`ShopEase running on port ${PORT}`);
 });
